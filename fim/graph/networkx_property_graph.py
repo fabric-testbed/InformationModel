@@ -776,7 +776,7 @@ class NetworkXGraphStorage:
             self.lock.acquire()
             try:
                 # check this graph_id isn't already present
-                existing_graph_nodes = list(nxq.search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]}))
+                existing_graph_nodes = NetworkXMixin._search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]})
                 if len(existing_graph_nodes) > 0:
                     # graph already present, delete it so we can replace
                     self.__del_graph_nl(graph_id)
@@ -800,7 +800,7 @@ class NetworkXGraphStorage:
             self.lock.acquire()
             try:
                 # check this graph_id isn't already present
-                existing_graph_nodes = list(nxq.search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]}))
+                existing_graph_nodes = NetworkXMixin._search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]})
                 if len(existing_graph_nodes) > 0:
                     # graph already present, delete so we can replace
                     self.__del_graph_nl(graph_id)
@@ -817,7 +817,7 @@ class NetworkXGraphStorage:
         def __del_graph_nl(self, graph_id: str) -> None:
             # non-locking version
             # find all nodes of this graph and remove them
-            graph_nodes = list(nxq.search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]}))
+            graph_nodes = NetworkXMixin._search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]})
             if graph_nodes is not None and len(graph_nodes) > 0:
                 self.graphs.remove_nodes_from(graph_nodes)
 
@@ -830,7 +830,7 @@ class NetworkXGraphStorage:
             self.lock.acquire()
             try:
                 # extract copy of graph from store or return None
-                graph_nodes = list(nxq.search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]}))
+                graph_nodes = NetworkXMixin._search_nodes(self.graphs, {'eq': [ABCPropertyGraph.GRAPH_ID, graph_id]})
                 if len(graph_nodes) == 0:
                     return None
                 # get adjacency (only gets edges and their properties)

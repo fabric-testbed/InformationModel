@@ -45,9 +45,60 @@ class NetworkXMixin(metaclass=ABCMeta):
     RETRY_DELAY = 0.1
 
     @staticmethod
+    def _equality_terms(query: dict) -> List[tuple] or None:
+        """
+        If the query only tests attributes for equality - an 'eq' on a plain attribute name, or an 'and'
+        of such - return its (attribute, value) pairs, otherwise None
+        :param query: networkx_query search query
+        :return: list of (attribute, value) or None
+        """
+        if not isinstance(query, dict) or len(query) != 1:
+            return None
+        ((op, args),) = query.items()
+        if op in ('eq', '=='):
+            if isinstance(args, (list, tuple)) and len(args) == 2 and isinstance(args[0], str):
+                return [(args[0], args[1])]
+            return None
+        if op in ('and', '&&') and isinstance(args, (list, tuple)) and len(args) > 0:
+            terms = []
+            for sub_query in args:
+                sub_terms = NetworkXMixin._equality_terms(sub_query)
+                if sub_terms is None:
+                    return None
+                terms.extend(sub_terms)
+            return terms
+        return None
+
+    @staticmethod
+    def _search_nodes(graph: nx.Graph, query: dict) -> list:
+        """
+        Search nodes like nxq.search_nodes, with the same results. Each lookup scans every node of the
+        in-memory store, which holds all graphs of the process; equality-only queries (most FIM
+        lookups) are matched with plain dictionary reads, several times faster than evaluating the query.
+        :param graph: NetworkX graph to search
+        :param query: networkx_query search query
+        :return: list of matching node IDs
+        """
+        terms = NetworkXMixin._equality_terms(query)
+        if terms is None:
+            return list(nxq.search_nodes(graph, query))
+        # Same test as networkx_query's 'eq': the attribute is present and equal to the value.
+        # Plain loops: a generator per node would cost more than the comparisons.
+        (first_key, first_value), rest = terms[0], terms[1:]
+        ret = []
+        for n, attrs in graph.nodes.items():
+            if first_key in attrs and attrs[first_key] == first_value:
+                for key, value in rest:
+                    if key not in attrs or not attrs[key] == value:
+                        break
+                else:
+                    ret.append(n)
+        return ret
+
+    @staticmethod
     def _search_nodes_safe(graph: nx.Graph, query: dict, max_retries: int = 3, retry_delay: float = 0.1) -> list:
         """
-        Wrapper around nxq.search_nodes that retries on RuntimeError caused by
+        Search nodes, retrying on RuntimeError caused by
         concurrent graph modification (dictionary keys changed during iteration).
         :param graph: NetworkX graph to search
         :param query: networkx_query search query
@@ -57,7 +108,7 @@ class NetworkXMixin(metaclass=ABCMeta):
         """
         for attempt in range(max_retries):
             try:
-                return list(nxq.search_nodes(graph, query))
+                return NetworkXMixin._search_nodes(graph, query)
             except RuntimeError:
                 if attempt < max_retries - 1:
                     time.sleep(retry_delay)
@@ -155,7 +206,10 @@ class NetworkXMixin(metaclass=ABCMeta):
     @staticmethod
     def _filter_nodes_by_label(graph: nx.Graph, nodeset: Set[int], node_label: str) -> List[int]:
         """
-        Return a new list with only members that have the matching label
+        Return a new list with only members that have the matching label, in the order the nodes were
+        added to the store. Internal IDs are integers given out in increasing order; a set of them iterates
+        in an order that also depends on their values, so it changed with how many nodes the process had
+        created before (e.g. which tests ran first).
         :param graph:
         :param nodeset:
         :param node_label:
@@ -165,7 +219,7 @@ class NetworkXMixin(metaclass=ABCMeta):
         for n in nodeset:
             if graph.nodes[n].get(NetworkXMixin.NETWORKX_LABEL, None) != node_label:
                 droplist.append(n)
-        return list(set(nodeset).difference(droplist))
+        return sorted(set(nodeset).difference(droplist))
 
     @staticmethod
     def _collect_nodeids(graph: nx.Graph) -> Set[str]:
