@@ -76,6 +76,9 @@ class BaseSliver(ABC):
 
     def set_name(self, resource_name: str):
         assert(resource_name is None or isinstance(resource_name, str))
+        if resource_name is None:
+            self.resource_name = None
+            return
         m = re.match(self.NAME_REGEX, resource_name)
         if not m:
             raise ValueError(f"Sliver name {resource_name} doesn't match the expected "

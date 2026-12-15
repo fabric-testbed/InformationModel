@@ -132,3 +132,48 @@ class SliverJsonRoundTripTests(unittest.TestCase):
         n = NodeSliver()
         n.set_name("vm1")
         self.assertNotIn(ABCPropertyGraph.NODE_ID, ABCPropertyGraph.sliver_to_dict(n))
+
+    def test_empty_slivers_and_empty_containers_round_trip(self):
+        from fim.slivers.attached_components import ComponentSliver, AttachedComponentsInfo
+        from fim.slivers.network_node import NodeSliver
+        from fim.slivers.network_service import NetworkServiceSliver, NetworkServiceInfo
+        from fim.slivers.interface_info import InterfaceSliver, InterfaceInfo
+
+        # A sliver with nothing set, e.g. no name yet
+        self.assertIsNone(JSONSliver.node_sliver_from_json(JSONSliver.sliver_to_json(NodeSliver())).get_name())
+        self.assertIsNone(JSONSliver.network_service_sliver_from_json(
+            JSONSliver.sliver_to_json(NetworkServiceSliver())).get_name())
+        self.assertIsNone(ABCPropertyGraph.build_deep_component_sliver_from_dict(
+            props=ABCPropertyGraph.sliver_to_dict(ComponentSliver())).get_name())
+        self.assertIsNone(ABCPropertyGraph.build_deep_interface_sliver_from_dict(
+            props=ABCPropertyGraph.sliver_to_dict(InterfaceSliver())).get_name())
+
+        # A container that is present but empty stays present, so it can still be added to
+        n = NodeSliver()
+        n.set_name("vm1")
+        n.attached_components_info = AttachedComponentsInfo()
+        n.network_service_info = NetworkServiceInfo()
+        rt = JSONSliver.node_sliver_from_json(JSONSliver.sliver_to_json(n))
+        self.assertIsNotNone(rt.attached_components_info)
+        self.assertIsNotNone(rt.network_service_info)
+
+        s = NetworkServiceSliver()
+        s.set_name("net1")
+        s.interface_info = InterfaceInfo()
+        self.assertIsNotNone(JSONSliver.network_service_sliver_from_json(JSONSliver.sliver_to_json(s)).interface_info)
+
+        c = ComponentSliver()
+        c.set_name("nic1")
+        c.network_service_info = NetworkServiceInfo()
+        self.assertIsNotNone(ABCPropertyGraph.build_deep_component_sliver_from_dict(
+            props=ABCPropertyGraph.sliver_to_dict(c)).network_service_info)
+
+        i = InterfaceSliver()
+        i.set_name("p1")
+        i.interface_info = InterfaceInfo()
+        self.assertIsNotNone(ABCPropertyGraph.build_deep_interface_sliver_from_dict(
+            props=ABCPropertyGraph.sliver_to_dict(i)).interface_info)
+
+        # Absent containers stay absent
+        self.assertIsNone(JSONSliver.node_sliver_from_json(JSONSliver.sliver_to_json(NodeSliver()))
+                          .attached_components_info)
