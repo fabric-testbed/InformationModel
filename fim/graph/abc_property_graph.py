@@ -729,6 +729,11 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
             raise PropertyGraphQueryException(msg=f'JSON Conversion for type {type(sliver)} is not supported.',
                                               graph_id=None, node_id=None)
 
+        # Graph properties leave out the node id, which a graph keeps on the node itself; a dictionary
+        # has nowhere else to keep it, and set_base_sliver_properties_from_graph_properties_dict reads it back
+        if sliver.node_id is not None:
+            d[ABCPropertyGraph.NODE_ID] = sliver.node_id
+
         return d
 
     @staticmethod
@@ -840,7 +845,8 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
                           path_info=PathInfo.from_json(d.get(ABCPropertyGraph.PROP_PATH_INFO, None)),
                           controller_url=d.get(ABCPropertyGraph.PROP_CONTROLLER_URL, None),
                           site=d.get(ABCPropertyGraphConstants.PROP_SITE, None),
-                          gateway=Gateway.from_json(d.get(ABCPropertyGraphConstants.PROP_GATEWAY, None)),
+                          gateway=Gateway.from_json(d[ABCPropertyGraphConstants.PROP_GATEWAY])
+                          if d.get(ABCPropertyGraphConstants.PROP_GATEWAY) is not None else None,
                           mirror_port=d.get(ABCPropertyGraphConstants.PROP_MIRROR_PORT, None),
                           mirror_vlan=d.get(ABCPropertyGraphConstants.PROP_MIRROR_VLAN, None),
                           mirror_direction=MirrorDirection.from_string(
