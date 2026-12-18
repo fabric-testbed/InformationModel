@@ -729,6 +729,11 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
             raise PropertyGraphQueryException(msg=f'JSON Conversion for type {type(sliver)} is not supported.',
                                               graph_id=None, node_id=None)
 
+        # Graph properties leave out the node id, which a graph keeps on the node itself; a dictionary
+        # has nowhere else to keep it, and set_base_sliver_properties_from_graph_properties_dict reads it back
+        if sliver.node_id is not None:
+            d[ABCPropertyGraph.NODE_ID] = sliver.node_id
+
         return d
 
     @staticmethod
@@ -840,7 +845,8 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
                           path_info=PathInfo.from_json(d.get(ABCPropertyGraph.PROP_PATH_INFO, None)),
                           controller_url=d.get(ABCPropertyGraph.PROP_CONTROLLER_URL, None),
                           site=d.get(ABCPropertyGraphConstants.PROP_SITE, None),
-                          gateway=Gateway.from_json(d.get(ABCPropertyGraphConstants.PROP_GATEWAY, None)),
+                          gateway=Gateway.from_json(d[ABCPropertyGraphConstants.PROP_GATEWAY])
+                          if d.get(ABCPropertyGraphConstants.PROP_GATEWAY) is not None else None,
                           mirror_port=d.get(ABCPropertyGraphConstants.PROP_MIRROR_PORT, None),
                           mirror_vlan=d.get(ABCPropertyGraphConstants.PROP_MIRROR_VLAN, None),
                           mirror_direction=MirrorDirection.from_string(
@@ -860,7 +866,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
         isl.set_properties(peer_labels=Labels.from_json(d.get(ABCPropertyGraph.PROP_PEER_LABELS, None)))
         # find interfaces and attach
         ifs = d.get('interfaces', None)
-        if ifs is not None and len(ifs) > 0:
+        if ifs is not None:
             ifi = InterfaceInfo()
             for i in ifs:
                 ifsl = ABCPropertyGraph.interface_sliver_from_graph_properties_dict(i)
@@ -916,7 +922,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
         ns = ABCPropertyGraph.node_sliver_from_graph_properties_dict(props)
         # find and build deep slivers of network services (if any) and components (if any)
         comps = props.get('components', None)
-        if comps is not None and len(comps) > 0:
+        if comps is not None:
             aci = AttachedComponentsInfo()
             for c in comps:
                 cs = ABCPropertyGraph.build_deep_component_sliver_from_dict(props=c)
@@ -924,7 +930,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
             ns.attached_components_info = aci
 
         nss = props.get('network_services', None)
-        if nss is not None and len(nss) > 0:
+        if nss is not None:
             nsi = NetworkServiceInfo()
             for s in nss:
                 nssl = ABCPropertyGraph.build_deep_ns_sliver_from_dict(props=s)
@@ -971,7 +977,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
         nss = ABCPropertyGraph.network_service_sliver_from_graph_properties_dict(props)
         # find interfaces and attach
         ifs = props.get('interfaces', None)
-        if ifs is not None and len(ifs) > 0:
+        if ifs is not None:
             ifi = InterfaceInfo()
             for i in ifs:
                 ifsl = ABCPropertyGraph.interface_sliver_from_graph_properties_dict(i)
@@ -1013,7 +1019,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
         cs = ABCPropertyGraph.component_sliver_from_graph_properties_dict(props)
         # find any network services, build and attach
         nss = props.get('network_services', None)
-        if nss is not None and len(nss) > 0:
+        if nss is not None:
             nsi = NetworkServiceInfo()
             for s in nss:
                 nssl = ABCPropertyGraph.build_deep_ns_sliver_from_dict(props=s)
@@ -1059,7 +1065,7 @@ class ABCPropertyGraph(ABCPropertyGraphConstants):
 
         # find interfaces and attach
         ifs = props.get('interfaces', None)
-        if ifs is not None and len(ifs) > 0:
+        if ifs is not None:
             ifi = InterfaceInfo()
             for i in ifs:
                 ifsl = ABCPropertyGraph.interface_sliver_from_graph_properties_dict(i)
